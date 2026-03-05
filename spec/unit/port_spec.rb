@@ -83,6 +83,35 @@ RSpec.describe Jack::Port do
     end
   end
 
+  describe "#rename" do
+    it "renames port via jack_port_rename when available" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_return(0)
+      expect(port.rename("renamed")).to eq("renamed")
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_rename)
+        .with(fake_client_handle, fake_handle, "renamed")
+    end
+
+    it "falls back to jack_port_set_name when jack_port_rename is unavailable" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_raise(Jack::NotImplementedError)
+      allow(Jack::FFI::LibJack).to receive(:jack_port_set_name).and_return(0)
+
+      expect(port.rename("renamed")).to eq("renamed")
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_set_name).with(fake_handle, "renamed")
+    end
+
+    it "raises Jack::NotImplementedError when rename is unavailable" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_raise(Jack::NotImplementedError)
+      allow(Jack::FFI::LibJack).to receive(:jack_port_set_name).and_raise(Jack::NotImplementedError)
+
+      expect { port.rename("renamed") }.to raise_error(Jack::NotImplementedError)
+    end
+
+    it "raises when rename fails" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_return(-1)
+      expect { port.rename("renamed") }.to raise_error(Jack::Error)
+    end
+  end
+
   describe "#unregister" do
     it "unregisters the port" do
       allow(Jack::FFI::LibJack).to receive(:jack_port_unregister).and_return(0)

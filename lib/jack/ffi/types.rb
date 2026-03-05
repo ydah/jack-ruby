@@ -92,7 +92,7 @@ module Jack
       callback :JackPortRegistrationCallback, [:uint32, :int, :pointer], :void
       callback :JackClientRegistrationCallback, [:string, :int, :pointer], :void
       callback :JackPortConnectCallback, [:uint32, :uint32, :int, :pointer], :void
-      callback :JackPortRenameCallback, [:uint32, :string, :string, :pointer], :void
+      callback :JackPortRenameCallback, [:uint32, :string, :string, :pointer], :int
       callback :JackFreewheelCallback, [:int, :pointer], :void
       callback :JackGraphOrderCallback, [:pointer], :int
       callback :JackThreadInitCallback, [:pointer], :void

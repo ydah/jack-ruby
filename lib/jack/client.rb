@@ -190,6 +190,16 @@ module Jack
       FFI::LibJack.jack_set_port_registration_callback(@handle, ffi_proc, nil)
     end
 
+    def on_port_rename(&block)
+      ffi_proc = proc { |port_id, old_name, new_name, _arg|
+        block.call(port_id, old_name, new_name)
+        0
+      }
+      @callback_manager.register(:port_rename, block, ffi_proc)
+      result = FFI::LibJack.jack_set_port_rename_callback(@handle, ffi_proc, nil)
+      raise Error, "Failed to register port rename callback (code: #{result})" unless result.zero?
+    end
+
     def on_client_registration(&block)
       ffi_proc = proc { |client_name, registered, _arg| block.call(client_name, registered != 0) }
       @callback_manager.register(:client_registration, block, ffi_proc)

@@ -66,6 +66,20 @@ module Jack
       FFI::LibJack.jack_port_connected(@handle)
     end
 
+    def rename(new_name)
+      result = begin
+        FFI::LibJack.jack_port_rename(@client.handle, @handle, new_name)
+      rescue Jack::NotImplementedError
+        FFI::LibJack.jack_port_set_name(@handle, new_name)
+      end
+
+      raise Error, "Failed to rename port" unless result.zero?
+
+      new_name
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Port rename is not available on this JACK installation"
+    end
+
     def aliases
       ptr1 = ::FFI::MemoryPointer.new(:pointer, 2)
       buf1 = ::FFI::MemoryPointer.new(:char, FFI::LibJack.jack_port_name_size)

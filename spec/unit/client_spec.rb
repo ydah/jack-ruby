@@ -170,6 +170,16 @@ RSpec.describe Jack::Client do
     end
   end
 
+  describe "#on_port_rename" do
+    it "registers a port rename callback" do
+      allow(Jack::FFI::LibJack).to receive(:jack_set_port_rename_callback).and_return(0)
+      client = described_class.new("test")
+      client.on_port_rename { |_port_id, _old_name, _new_name| }
+      expect(Jack::FFI::LibJack).to have_received(:jack_set_port_rename_callback)
+      client.close
+    end
+  end
+
   describe "#transport" do
     it "returns a Transport instance" do
       client = described_class.new("test")

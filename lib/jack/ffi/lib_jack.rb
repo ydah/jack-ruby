@@ -120,6 +120,7 @@ module Jack
       attach_function :jack_port_get_connections, [:jack_port_t], :pointer
       attach_function :jack_port_get_all_connections, [:jack_client_t, :jack_port_t], :pointer
       attach_optional :jack_port_rename, [:jack_client_t, :jack_port_t, :string], :int
+      attach_optional :jack_port_set_name, [:jack_port_t, :string], :int
       attach_function :jack_port_set_alias, [:jack_port_t, :string], :int
       attach_function :jack_port_unset_alias, [:jack_port_t, :string], :int
       attach_function :jack_port_get_aliases, [:jack_port_t, :pointer], :int
