@@ -150,6 +150,84 @@ RSpec.describe Jack::Client do
     end
   end
 
+  describe "#thread_id" do
+    it "returns JACK client thread id" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_thread_id).and_return(12_345)
+      client = described_class.new("test")
+      expect(client.thread_id).to eq(12_345)
+      client.close
+    end
+  end
+
+  describe "statistics helpers" do
+    it "returns max delayed usecs" do
+      allow(Jack::FFI::LibJack).to receive(:jack_get_max_delayed_usecs).and_return(128.5)
+      client = described_class.new("test")
+      expect(client.max_delayed_usecs).to eq(128.5)
+      client.close
+    end
+
+    it "returns xrun delayed usecs" do
+      allow(Jack::FFI::LibJack).to receive(:jack_get_xrun_delayed_usecs).and_return(64.25)
+      client = described_class.new("test")
+      expect(client.xrun_delayed_usecs).to eq(64.25)
+      client.close
+    end
+
+    it "resets max delayed usecs" do
+      allow(Jack::FFI::LibJack).to receive(:jack_reset_max_delayed_usecs)
+      client = described_class.new("test")
+      client.reset_max_delayed_usecs
+      expect(Jack::FFI::LibJack).to have_received(:jack_reset_max_delayed_usecs).with(fake_handle)
+      client.close
+    end
+  end
+
+  describe "real-time scheduling helpers" do
+    it "returns real-time priorities" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_real_time_priority).and_return(70)
+      allow(Jack::FFI::LibJack).to receive(:jack_client_max_real_time_priority).and_return(95)
+      client = described_class.new("test")
+      expect(client.real_time_priority).to eq(70)
+      expect(client.max_real_time_priority).to eq(95)
+      client.close
+    end
+
+    it "acquires real-time scheduling with defaults" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_thread_id).and_return(101)
+      allow(Jack::FFI::LibJack).to receive(:jack_client_real_time_priority).and_return(70)
+      allow(Jack::FFI::LibJack).to receive(:jack_acquire_real_time_scheduling).and_return(0)
+      client = described_class.new("test")
+      expect { client.acquire_real_time_scheduling }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_acquire_real_time_scheduling).with(101, 70)
+      client.close
+    end
+
+    it "raises when acquiring real-time scheduling fails" do
+      allow(Jack::FFI::LibJack).to receive(:jack_acquire_real_time_scheduling).and_return(-1)
+      client = described_class.new("test")
+      expect {
+        client.acquire_real_time_scheduling(thread_id: 7, priority: 80)
+      }.to raise_error(Jack::Error)
+      client.close
+    end
+
+    it "drops real-time scheduling" do
+      allow(Jack::FFI::LibJack).to receive(:jack_drop_real_time_scheduling).and_return(0)
+      client = described_class.new("test")
+      expect { client.drop_real_time_scheduling(thread_id: 7) }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_drop_real_time_scheduling).with(7)
+      client.close
+    end
+
+    it "raises when dropping real-time scheduling fails" do
+      allow(Jack::FFI::LibJack).to receive(:jack_drop_real_time_scheduling).and_return(-1)
+      client = described_class.new("test")
+      expect { client.drop_real_time_scheduling(thread_id: 7) }.to raise_error(Jack::Error)
+      client.close
+    end
+  end
+
   describe "#on_process" do
     it "registers a process callback" do
       allow(Jack::FFI::LibJack).to receive(:jack_set_process_callback).and_return(0)

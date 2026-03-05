@@ -237,6 +237,40 @@ module Jack
       FFI::LibJack.jack_cpu_load(@handle)
     end
 
+    def thread_id
+      FFI::LibJack.jack_client_thread_id(@handle)
+    end
+
+    def max_delayed_usecs
+      FFI::LibJack.jack_get_max_delayed_usecs(@handle)
+    end
+
+    def xrun_delayed_usecs
+      FFI::LibJack.jack_get_xrun_delayed_usecs(@handle)
+    end
+
+    def reset_max_delayed_usecs
+      FFI::LibJack.jack_reset_max_delayed_usecs(@handle)
+    end
+
+    def real_time_priority
+      FFI::LibJack.jack_client_real_time_priority(@handle)
+    end
+
+    def max_real_time_priority
+      FFI::LibJack.jack_client_max_real_time_priority(@handle)
+    end
+
+    def acquire_real_time_scheduling(thread_id: self.thread_id, priority: real_time_priority)
+      result = FFI::LibJack.jack_acquire_real_time_scheduling(thread_id, priority)
+      raise Error, "Failed to acquire real-time scheduling (code: #{result})" unless result.zero?
+    end
+
+    def drop_real_time_scheduling(thread_id: self.thread_id)
+      result = FFI::LibJack.jack_drop_real_time_scheduling(thread_id)
+      raise Error, "Failed to drop real-time scheduling (code: #{result})" unless result.zero?
+    end
+
     def freewheel=(enabled)
       result = FFI::LibJack.jack_set_freewheel(@handle, enabled ? 1 : 0)
       raise Error, "Failed to set freewheel mode" unless result.zero?
