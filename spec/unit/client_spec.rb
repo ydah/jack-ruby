@@ -1,0 +1,196 @@
+# frozen_string_literal: true
+
+RSpec.describe Jack::Client do
+  let(:fake_handle) { FFI::Pointer.new(0xDEADBEEF) }
+  let(:fake_port_handle) { FFI::Pointer.new(0xCAFEBABE) }
+
+  before do
+    allow(Jack::FFI::LibJack).to receive(:jack_client_open).and_return(fake_handle)
+    allow(Jack::FFI::LibJack).to receive(:jack_get_client_name).and_return("test_client")
+    allow(Jack::FFI::LibJack).to receive(:jack_get_sample_rate).and_return(48_000)
+    allow(Jack::FFI::LibJack).to receive(:jack_get_buffer_size).and_return(1024)
+    allow(Jack::FFI::LibJack).to receive(:jack_client_close).and_return(0)
+    allow(Jack::FFI::LibJack).to receive(:jack_activate).and_return(0)
+    allow(Jack::FFI::LibJack).to receive(:jack_deactivate).and_return(0)
+  end
+
+  describe ".new" do
+    it "opens a client with the given name" do
+      client = described_class.new("test_client")
+      expect(client.name).to eq("test_client")
+      expect(client.sample_rate).to eq(48_000)
+      expect(client.buffer_size).to eq(1024)
+      client.close
+    end
+
+    it "raises ClientOpenFailed when handle is null" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_open).and_return(FFI::Pointer::NULL)
+      expect { described_class.new("fail") }.to raise_error(Jack::ClientOpenFailed)
+    end
+  end
+
+  describe ".open" do
+    it "yields client and auto-closes" do
+      described_class.open("test") do |client|
+        expect(client.name).to eq("test_client")
+        expect(client).not_to be_closed
+      end
+      expect(Jack::FFI::LibJack).to have_received(:jack_client_close)
+    end
+
+    it "returns client without block" do
+      client = described_class.open("test")
+      expect(client).to be_a(described_class)
+      client.close
+    end
+  end
+
+  describe "#activate / #deactivate" do
+    it "activates and deactivates" do
+      client = described_class.new("test")
+      client.activate
+      expect(client).to be_active
+      client.deactivate
+      expect(client).not_to be_active
+      client.close
+    end
+  end
+
+  describe "#close" do
+    it "closes the client" do
+      client = described_class.new("test")
+      client.close
+      expect(client).to be_closed
+    end
+
+    it "deactivates before closing if active" do
+      client = described_class.new("test")
+      client.activate
+      client.close
+      expect(Jack::FFI::LibJack).to have_received(:jack_deactivate)
+    end
+  end
+
+  describe "#register_audio_input" do
+    it "registers an audio input port" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_register).and_return(fake_port_handle)
+      client = described_class.new("test")
+      port = client.register_audio_input("in")
+      expect(port).to be_a(Jack::AudioPort)
+      client.close
+    end
+
+    it "raises PortRegistrationFailed on null handle" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_register).and_return(FFI::Pointer::NULL)
+      client = described_class.new("test")
+      expect { client.register_audio_input("in") }.to raise_error(Jack::PortRegistrationFailed)
+      client.close
+    end
+  end
+
+  describe "#register_midi_input" do
+    it "registers a MIDI input port" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_register).and_return(fake_port_handle)
+      client = described_class.new("test")
+      port = client.register_midi_input("midi_in")
+      expect(port).to be_a(Jack::MidiPort)
+      client.close
+    end
+  end
+
+  describe "#connect" do
+    it "connects two ports" do
+      allow(Jack::FFI::LibJack).to receive(:jack_connect).and_return(0)
+      client = described_class.new("test")
+      expect { client.connect("a:out", "b:in") }.not_to raise_error
+      client.close
+    end
+
+    it "raises ConnectionFailed on error" do
+      allow(Jack::FFI::LibJack).to receive(:jack_connect).and_return(-1)
+      client = described_class.new("test")
+      expect { client.connect("a:out", "b:in") }.to raise_error(Jack::ConnectionFailed)
+      client.close
+    end
+  end
+
+  describe "#disconnect" do
+    it "disconnects two ports" do
+      allow(Jack::FFI::LibJack).to receive(:jack_disconnect).and_return(0)
+      client = described_class.new("test")
+      expect { client.disconnect("a:out", "b:in") }.not_to raise_error
+      client.close
+    end
+  end
+
+  describe "#get_ports" do
+    it "returns empty array for null pointer" do
+      allow(Jack::FFI::LibJack).to receive(:jack_get_ports).and_return(FFI::Pointer::NULL)
+      client = described_class.new("test")
+      expect(client.get_ports).to eq([])
+      client.close
+    end
+  end
+
+  describe "#realtime?" do
+    it "returns boolean" do
+      allow(Jack::FFI::LibJack).to receive(:jack_is_realtime).and_return(1)
+      client = described_class.new("test")
+      expect(client).to be_realtime
+      client.close
+    end
+  end
+
+  describe "#cpu_load" do
+    it "returns float" do
+      allow(Jack::FFI::LibJack).to receive(:jack_cpu_load).and_return(25.5)
+      client = described_class.new("test")
+      expect(client.cpu_load).to eq(25.5)
+      client.close
+    end
+  end
+
+  describe "#on_process" do
+    it "registers a process callback" do
+      allow(Jack::FFI::LibJack).to receive(:jack_set_process_callback).and_return(0)
+      client = described_class.new("test")
+      client.on_process { |_nframes| 0 }
+      expect(Jack::FFI::LibJack).to have_received(:jack_set_process_callback)
+      client.close
+    end
+  end
+
+  describe "#on_shutdown" do
+    it "registers a shutdown callback" do
+      allow(Jack::FFI::LibJack).to receive(:jack_on_info_shutdown)
+      client = described_class.new("test")
+      client.on_shutdown { |_code, _reason| }
+      expect(Jack::FFI::LibJack).to have_received(:jack_on_info_shutdown)
+      client.close
+    end
+  end
+
+  describe "#transport" do
+    it "returns a Transport instance" do
+      client = described_class.new("test")
+      expect(client.transport).to be_a(Jack::Transport)
+      client.close
+    end
+  end
+
+  describe "#session" do
+    it "returns a Session instance" do
+      client = described_class.new("test")
+      expect(client.session).to be_a(Jack::Session)
+      client.close
+    end
+  end
+
+  describe "#metadata" do
+    it "returns a Metadata instance" do
+      client = described_class.new("test")
+      expect(client.metadata).to be_a(Jack::Metadata)
+      client.close
+    end
+  end
+end
