@@ -12,12 +12,14 @@ module Jack
                         ["libjack.so.0", "libjack.so"]
                       when /darwin/
                         ["libjack.0.dylib", "libjack.dylib",
+                         "/opt/homebrew/lib/libjack.0.dylib",
+                         "/opt/homebrew/lib/libjack.dylib",
+                         "/opt/homebrew/opt/jack/lib/libjack.0.dylib",
+                         "/opt/homebrew/opt/jack/lib/libjack.dylib",
                          "/usr/local/opt/jack/lib/libjack.0.dylib",
                          "/usr/local/lib/libjack.dylib",
                          "/usr/local/opt/jack/lib/libjack.dylib",
-                         "/opt/homebrew/opt/jack/lib/libjack.0.dylib",
-                         "/opt/homebrew/lib/libjack.dylib",
-                         "/opt/homebrew/opt/jack/lib/libjack.dylib"]
+                         "/usr/local/lib/libjack.0.dylib"]
                       when /mswin|mingw/
                         ["libjack64.dll", "libjack.dll"]
                       else
@@ -25,11 +27,17 @@ module Jack
                       end
 
       def self.load_library
-        if ENV["JACK_LIB_PATH"]
-          ffi_lib ENV["JACK_LIB_PATH"]
-        else
-          ffi_lib(*LIBRARY_NAMES)
+        library_names = ENV["JACK_LIB_PATH"] ? [ENV["JACK_LIB_PATH"]] : LIBRARY_NAMES
+        last_error = nil
+
+        library_names.each do |library_name|
+          ffi_lib library_name
+          return
+        rescue LoadError => e
+          last_error = e
         end
+
+        raise last_error if last_error
       rescue LoadError => e
         raise Jack::Error,
               "libjack not found. Please install JACK: #{e.message}"
