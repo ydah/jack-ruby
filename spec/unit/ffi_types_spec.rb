@@ -1,6 +1,26 @@
 # frozen_string_literal: true
 
 RSpec.describe Jack::FFI::Types do
+  describe ".apply_to" do
+    module TestLibrary
+      extend ::FFI::Library
+    end
+
+    before do
+      described_class.apply_to(TestLibrary)
+    end
+
+    it "registers typedefs on the target library" do
+      expect(TestLibrary.find_type(:jack_client_t)).to eq(::FFI.find_type(:pointer))
+      expect(TestLibrary.find_type(:jack_port_t)).to eq(::FFI.find_type(:pointer))
+    end
+
+    it "registers callback types on the target library" do
+      expect(TestLibrary.find_type(:JackProcessCallback)).to be_a(::FFI::Type)
+      expect(TestLibrary.find_type(:JackMessageCallback)).to be_a(::FFI::Type)
+    end
+  end
+
   describe "port flags" do
     it "defines correct values" do
       expect(Jack::FFI::Types::JackPortIsInput).to eq(0x1)

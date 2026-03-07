@@ -50,6 +50,7 @@ module Jack
       end
 
       include Types
+      Types.apply_to(self)
 
       begin
         load_library
