@@ -32,6 +32,26 @@ module Jack
                :unique_2,          :uint64
       end
 
+      class JackTransportInfo < ::FFI::Struct
+        layout :frame_rate,        :uint32,
+               :usecs,             :uint64,
+               :valid,             :int,
+               :transport_state,   :int,
+               :frame,             :uint32,
+               :loop_start,        :uint32,
+               :loop_end,          :uint32,
+               :smpte_offset,      :long,
+               :smpte_frame_rate,  :float,
+               :bar,               :int,
+               :beat,              :int,
+               :tick,              :int,
+               :bar_start_tick,    :double,
+               :beats_per_bar,     :float,
+               :beat_type,         :float,
+               :ticks_per_beat,    :double,
+               :beats_per_minute,  :double
+      end
+
       class JackMidiEvent < ::FFI::Struct
         layout :time,   :uint32,
                :size,   :size_t,

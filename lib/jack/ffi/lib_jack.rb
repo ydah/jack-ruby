@@ -66,6 +66,7 @@ module Jack
 
       # === Client management (jack.h) ===
       attach_function :jack_client_open, [:string, :int, :pointer, :varargs], :jack_client_t
+      attach_optional :jack_client_new, [:string], :jack_client_t
       attach_function :jack_client_close, [:jack_client_t], :int
       attach_function :jack_client_name_size, [], :int
       attach_optional :jack_get_version, [:pointer, :pointer, :pointer, :pointer], :void
@@ -99,10 +100,12 @@ module Jack
 
       # === Non-Callback API (jack.h) ===
       attach_function :jack_set_process_thread, [:jack_client_t, :JackThreadCallback, :pointer], :int
+      attach_optional :jack_thread_wait, [:jack_client_t, :int], :uint32
       attach_function :jack_cycle_wait, [:jack_client_t], :uint32
       attach_function :jack_cycle_signal, [:jack_client_t, :int], :void
 
       # === Server control (jack.h) ===
+      attach_optional :jack_engine_takeover_timebase, [:jack_client_t], :int
       attach_function :jack_set_freewheel, [:jack_client_t, :int], :int
       attach_function :jack_set_buffer_size, [:jack_client_t, :uint32], :int
       attach_function :jack_get_sample_rate, [:jack_client_t], :uint32
@@ -185,7 +188,9 @@ module Jack
       attach_function :jack_set_timebase_callback, [:jack_client_t, :int, :JackTimebaseCallback, :pointer], :int
       attach_function :jack_transport_locate, [:jack_client_t, :uint32], :int
       attach_function :jack_transport_query, [:jack_client_t, :pointer], :int
+      attach_optional :jack_get_transport_info, [:jack_client_t, :pointer], :void
       attach_function :jack_get_current_transport_frame, [:jack_client_t], :uint32
+      attach_optional :jack_set_transport_info, [:jack_client_t, :pointer], :void
       attach_function :jack_transport_reposition, [:jack_client_t, :pointer], :int
       attach_function :jack_transport_start, [:jack_client_t], :void
       attach_function :jack_transport_stop, [:jack_client_t], :void
@@ -199,6 +204,14 @@ module Jack
       attach_optional :jack_session_commands_free, [:pointer], :void
       attach_optional :jack_reserve_client_name, [:jack_client_t, :string, :string], :int
       attach_optional :jack_client_has_session_callback, [:jack_client_t, :string], :int
+
+      # === Internal client API (intclient.h) ===
+      attach_optional :jack_get_internal_client_name, [:jack_client_t, :jack_intclient_t], :pointer
+      attach_optional :jack_internal_client_handle, [:jack_client_t, :string, :pointer], :jack_intclient_t
+      attach_optional :jack_internal_client_load, [:jack_client_t, :string, :int, :pointer, :varargs], :jack_intclient_t
+      attach_optional :jack_internal_client_unload, [:jack_client_t, :jack_intclient_t], :int
+      attach_optional :jack_internal_client_new, [:string, :string, :string], :int
+      attach_optional :jack_internal_client_close, [:string], :void
 
       # === RingBuffer API (ringbuffer.h) ===
       attach_function :jack_ringbuffer_create, [:size_t], :pointer

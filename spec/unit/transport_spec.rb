@@ -41,6 +41,44 @@ RSpec.describe Jack::Transport do
     end
   end
 
+  describe "#legacy_info" do
+    it "returns the legacy transport info hash" do
+      allow(Jack::FFI::LibJack).to receive(:jack_get_transport_info) do |_handle, info|
+        info[:frame_rate] = 48_000
+        info[:transport_state] = 1
+        info[:frame] = 512
+        info[:beats_per_minute] = 120.0
+      end
+
+      expect(transport.legacy_info).to include(
+        frame_rate: 48_000,
+        transport_state: :rolling,
+        frame: 512,
+        beats_per_minute: 120.0
+      )
+    end
+
+    it "raises a clear error when the legacy API is unavailable" do
+      allow(Jack::FFI::LibJack).to receive(:jack_get_transport_info).and_raise(Jack::NotImplementedError)
+
+      expect { transport.legacy_info }.to raise_error(Jack::NotImplementedError, /Legacy transport info/)
+    end
+  end
+
+  describe "#legacy_info=" do
+    it "writes the legacy transport info struct" do
+      allow(Jack::FFI::LibJack).to receive(:jack_set_transport_info)
+
+      transport.legacy_info = { transport_state: :rolling, frame: 1024, beats_per_minute: 90.0 }
+
+      expect(Jack::FFI::LibJack).to have_received(:jack_set_transport_info) do |_handle, info|
+        expect(info[:transport_state]).to eq(1)
+        expect(info[:frame]).to eq(1024)
+        expect(info[:beats_per_minute]).to eq(90.0)
+      end
+    end
+  end
+
   describe "#frame" do
     it "returns current frame" do
       allow(Jack::FFI::LibJack).to receive(:jack_get_current_transport_frame).and_return(96_000)

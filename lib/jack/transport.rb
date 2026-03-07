@@ -8,6 +8,7 @@ module Jack
       2 => :looping,
       3 => :starting
     }.freeze
+    STATE_VALUES = STATES.invert.freeze
 
     attr_reader :client
 
@@ -39,6 +40,45 @@ module Jack
         ticks_per_beat: pos[:ticks_per_beat],
         beats_per_minute: pos[:beats_per_minute]
       }
+    end
+
+    def legacy_info
+      info = FFI::Structs::JackTransportInfo.new
+      FFI::LibJack.jack_get_transport_info(@client.handle, info)
+
+      {
+        frame_rate: info[:frame_rate],
+        usecs: info[:usecs],
+        valid: info[:valid],
+        transport_state: STATES[info[:transport_state]] || :unknown,
+        frame: info[:frame],
+        loop_start: info[:loop_start],
+        loop_end: info[:loop_end],
+        smpte_offset: info[:smpte_offset],
+        smpte_frame_rate: info[:smpte_frame_rate],
+        bar: info[:bar],
+        beat: info[:beat],
+        tick: info[:tick],
+        bar_start_tick: info[:bar_start_tick],
+        beats_per_bar: info[:beats_per_bar],
+        beat_type: info[:beat_type],
+        ticks_per_beat: info[:ticks_per_beat],
+        beats_per_minute: info[:beats_per_minute]
+      }
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy transport info is not available on this JACK installation"
+    end
+
+    def legacy_info=(values)
+      info = FFI::Structs::JackTransportInfo.new
+      values.each do |key, value|
+        next unless info.members.include?(key)
+
+        info[key] = key == :transport_state && value.is_a?(Symbol) ? STATE_VALUES.fetch(value, value) : value
+      end
+      FFI::LibJack.jack_set_transport_info(@client.handle, info)
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy transport info is not available on this JACK installation"
     end
 
     def frame

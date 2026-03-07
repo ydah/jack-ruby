@@ -315,6 +315,48 @@ module Jack
       @metadata ||= Metadata.new(self)
     end
 
+    # --- Internal clients ---
+
+    def internal_client_name(internal_client)
+      pointer = FFI::LibJack.jack_get_internal_client_name(@handle, internal_client)
+      return nil if pointer.null?
+
+      name = pointer.read_string
+      FFI::LibJack.jack_free(pointer)
+      name
+    end
+
+    def internal_client_handle(client_name)
+      status_ptr = ::FFI::MemoryPointer.new(:int)
+      internal_client = FFI::LibJack.jack_internal_client_handle(@handle, client_name, status_ptr)
+      raise Error, "Failed to get internal client handle for '#{client_name}'" if internal_client.zero?
+
+      internal_client
+    end
+
+    def load_internal_client(client_name, load_name: nil, load_init: nil)
+      options = FFI::Types::JackNullOption
+      options |= FFI::Types::JackLoadName if load_name
+      options |= FFI::Types::JackLoadInit if load_init
+
+      status_ptr = ::FFI::MemoryPointer.new(:int)
+      varargs = []
+      varargs.push(:string, load_name) if load_name
+      varargs.push(:string, load_init) if load_init
+
+      internal_client = FFI::LibJack.jack_internal_client_load(
+        @handle, client_name, options, status_ptr, *varargs
+      )
+      raise Error, "Failed to load internal client '#{client_name}'" if internal_client.zero?
+
+      internal_client
+    end
+
+    def unload_internal_client(internal_client)
+      result = FFI::LibJack.jack_internal_client_unload(@handle, internal_client)
+      raise Error, "Failed to unload internal client" unless result.zero?
+    end
+
     private
 
     def register_port(port_name, type, flags, klass)

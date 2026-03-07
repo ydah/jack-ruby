@@ -283,6 +283,47 @@ RSpec.describe Jack::Client do
     end
   end
 
+  describe "internal client helpers" do
+    it "returns the internal client name and frees the returned string" do
+      pointer = ::FFI::MemoryPointer.from_string("synth")
+      allow(Jack::FFI::LibJack).to receive(:jack_get_internal_client_name).and_return(pointer)
+      allow(Jack::FFI::LibJack).to receive(:jack_free)
+      client = described_class.new("test")
+
+      expect(client.internal_client_name(55)).to eq("synth")
+      expect(Jack::FFI::LibJack).to have_received(:jack_get_internal_client_name).with(fake_handle, 55)
+      expect(Jack::FFI::LibJack).to have_received(:jack_free).with(pointer)
+      client.close
+    end
+
+    it "returns an internal client handle" do
+      allow(Jack::FFI::LibJack).to receive(:jack_internal_client_handle).and_return(44)
+      client = described_class.new("test")
+
+      expect(client.internal_client_handle("synth")).to eq(44)
+      client.close
+    end
+
+    it "loads an internal client with optional arguments" do
+      allow(Jack::FFI::LibJack).to receive(:jack_internal_client_load).and_return(78)
+      client = described_class.new("test")
+
+      expect(client.load_internal_client("synth", load_name: "libsynth.so", load_init: "init")).to eq(78)
+      expect(Jack::FFI::LibJack).to have_received(:jack_internal_client_load)
+        .with(fake_handle, "synth", Jack::FFI::Types::JackLoadName | Jack::FFI::Types::JackLoadInit, kind_of(FFI::MemoryPointer), :string, "libsynth.so", :string, "init")
+      client.close
+    end
+
+    it "unloads an internal client" do
+      allow(Jack::FFI::LibJack).to receive(:jack_internal_client_unload).and_return(0)
+      client = described_class.new("test")
+
+      expect { client.unload_internal_client(78) }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_internal_client_unload).with(fake_handle, 78)
+      client.close
+    end
+  end
+
   describe "#transport" do
     it "returns a Transport instance" do
       client = described_class.new("test")
