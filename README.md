@@ -1,55 +1,77 @@
 # Jack
 
-Complete Ruby FFI bindings for the [JACK Audio Connection Kit](https://jackaudio.org/).
+Ruby FFI bindings for the core [JACK Audio Connection Kit](https://jackaudio.org/) client APIs.
 
-Provides full access to audio/MIDI I/O, transport control, session management, ring buffers, and metadata via FFI. Supports both JACK1 and JACK2.
+This gem targets `libjack` from both JACK1 and JACK2. It covers client lifecycle, audio and MIDI ports, callbacks, transport, session management, metadata, ring buffers, UUID helpers, thread/statistics helpers, and internal client APIs.
+
+`net.h` / NetJACK (`libjacknet`) is a separate library and is not currently bound by this gem.
 
 ## Installation
 
-Install the gem and add to the application's Gemfile by executing:
+Add the gem with Bundler:
 
 ```bash
 bundle add jack-ruby
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+Or install it directly:
 
 ```bash
 gem install jack-ruby
 ```
 
-**Prerequisite:** JACK must be installed on your system.
+JACK itself must already be installed:
 
-- **macOS:** `brew install jack`
-- **Ubuntu/Debian:** `sudo apt-get install jackd2 libjack-jackd2-dev`
-- **Fedora:** `sudo dnf install jack-audio-connection-kit-devel`
+- macOS: `brew install jack`
+- Ubuntu/Debian: `sudo apt-get install jackd2 libjack-jackd2-dev`
+- Fedora: `sudo dnf install jack-audio-connection-kit-devel`
 
-## Usage
+## Quick Start
+
+```ruby
+require "jack"
+
+puts "JACK #{Jack.version_string}"
+
+Jack::Client.open("simple") do |client|
+  puts "Client name: #{client.name}"
+  puts "Sample rate: #{client.sample_rate}"
+  puts "Buffer size: #{client.buffer_size}"
+  puts "Realtime: #{client.realtime?}"
+
+  client.activate
+
+  client.get_ports.each do |port_name|
+    puts port_name
+  end
+end
+```
+
+## Examples
 
 ### Audio Passthrough
 
 ```ruby
 require "jack"
 
-Jack::Client.open("passthrough") do |jack|
-  input  = jack.register_audio_input("in")
-  output = jack.register_audio_output("out")
+Jack::Client.open("passthrough") do |client|
+  input = client.register_audio_input("in")
+  output = client.register_audio_output("out")
 
-  jack.on_process do |nframes|
-    in_buf  = input.buffer_pointer(nframes)
+  client.on_process do |nframes|
+    in_buf = input.buffer_pointer(nframes)
     out_buf = output.buffer_pointer(nframes)
     out_buf.write_bytes(in_buf.read_bytes(nframes * 4))
     0
   end
 
-  jack.activate
+  client.activate
 
-  capture  = jack.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsOutput).first
-  playback = jack.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsInput).first
-  jack.connect(capture, "passthrough:in") if capture
-  jack.connect("passthrough:out", playback) if playback
+  capture = client.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsOutput).first
+  playback = client.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsInput).first
+  client.connect(capture, "passthrough:in") if capture
+  client.connect("passthrough:out", playback) if playback
 
-  puts "Running... Press Ctrl-C to quit"
   sleep
 end
 ```
@@ -59,24 +81,18 @@ end
 ```ruby
 require "jack"
 
-Jack::Client.open("midi_monitor") do |jack|
-  midi_in = jack.register_midi_input("in")
+Jack::Client.open("midi_monitor") do |client|
+  midi_in = client.register_midi_input("in")
 
-  jack.on_process do |nframes|
+  client.on_process do |nframes|
     midi_in.read_all_events(nframes).each do |event|
-      if event.note_on?
-        puts "Note ON: ch=#{event.channel} note=#{event.note} vel=#{event.velocity}"
-      elsif event.note_off?
-        puts "Note OFF: ch=#{event.channel} note=#{event.note}"
-      elsif event.control_change?
-        puts "CC: ch=#{event.channel} cc=#{event.controller} val=#{event.cc_value}"
-      end
+      puts "Note ON #{event.note}" if event.note_on?
+      puts "Note OFF #{event.note}" if event.note_off?
     end
     0
   end
 
-  jack.activate
-  puts "MIDI Monitor running..."
+  client.activate
   sleep
 end
 ```
@@ -86,47 +102,90 @@ end
 ```ruby
 require "jack"
 
-Jack::Client.open("transport_ctl") do |jack|
-  transport = jack.transport
+Jack::Client.open("transport_ctl") do |client|
+  transport = client.transport
 
-  jack.activate
-
+  client.activate
   transport.locate(0)
   transport.start
+
   sleep 2
 
-  pos = transport.query
-  puts "Position: frame=#{pos[:frame]} rate=#{pos[:frame_rate]}"
+  position = transport.query
   puts "State: #{transport.state}"
+  puts "Frame: #{position[:frame]}"
 
   transport.stop
 end
 ```
 
-See the `examples/` directory for more usage examples.
+More runnable examples live in `examples/`:
+
+- `audio_passthrough.rb`
+- `meter.rb`
+- `midi_generator.rb`
+- `midi_monitor.rb`
+- `port_connector.rb`
+- `ringbuffer_recorder.rb`
+- `simple_client.rb`
+- `sine_generator.rb`
+- `transport_control.rb`
 
 ## API Overview
 
-| Class | Description |
+| API | Description |
 |---|---|
-| `Jack::Client` | JACK client lifecycle, port management, callbacks |
-| `Jack::AudioPort` | Audio buffer read/write |
-| `Jack::MidiPort` | MIDI event read/write |
-| `Jack::Midi::Event` | MIDI message parsing (note on/off, CC, pitch bend, etc.) |
-| `Jack::Transport` | Transport control (start/stop/locate/query) |
-| `Jack::Session` | Session management |
-| `Jack::RingBuffer` | Lock-free ring buffer for inter-thread communication |
-| `Jack::Metadata` | Metadata API (JACK2 only) |
+| `Jack` | Library-wide helpers like `version`, `version_string`, `client_pid`, `on_error`, `on_info` |
+| `Jack::Client` | Client open/close, activation, port registration, connection management, callbacks, stats, RT scheduling, internal clients |
+| `Jack::Port` | Common port metadata, aliases, monitor control, latency helpers, legacy tie/untie support |
+| `Jack::AudioPort` | Raw audio buffer access |
+| `Jack::MidiPort` | MIDI event read/write, buffer reset/clear helpers |
+| `Jack::Midi::Event` | MIDI message inspection helpers |
+| `Jack::Transport` | Transport query/control, sync callback, timebase callback, legacy transport info helpers |
+| `Jack::Session` | Session callback, notify/reply, UUID and reservation helpers |
+| `Jack::Metadata` | Property set/get/remove and property change callback |
+| `Jack::RingBuffer` | Lock-free ring buffer, vectors, mlock, reset/reset_size |
+| `Jack::UUID` | UUID generation, parse/unparse, compare/copy/clear helpers |
 
-## Environment Variables
+## Optional APIs and Compatibility
 
-- `JACK_LIB_PATH` — Override the default library search path for libjack
+JACK exports some symbols conditionally depending on the server and library version. When a method relies on an optional symbol and that symbol is not present, this gem raises `Jack::NotImplementedError`.
+
+Common examples:
+
+- `Jack::Metadata` methods on JACK installations without metadata support
+- `Jack::Port#rename` on older JACK versions
+- `Jack::RingBuffer#reset_size`
+- Legacy compatibility helpers such as `Jack::Port#latency`, `Jack::Port#total_latency`, and `Jack::Transport#legacy_info`
+
+The gem supports both JACK1 and JACK2 `libjack`, but some helpers are only available on JACK2 or newer JACK releases.
+
+## Top-Level Helpers
+
+```ruby
+require "jack"
+
+Jack.on_error { |message| warn "JACK error: #{message}" }
+Jack.on_info { |message| puts "JACK info: #{message}" }
+
+p Jack.version
+puts Jack.version_string
+puts Jack.client_pid("system")
+
+uuid = Jack::UUID.generate_client
+puts Jack::UUID.unparse(uuid)
+```
 
 ## Development
 
-After checking out the repo, run `bundle install` to install dependencies. Then, run `bundle exec rake spec` to run the tests.
+Install dependencies and run the test suite:
 
-For integration tests (requires a running JACK server):
+```bash
+bundle install
+bundle exec rspec
+```
+
+Integration tests require a running JACK server and are only enabled when `JACK_TEST=1` is set:
 
 ```bash
 jackd -d dummy &
@@ -136,6 +195,10 @@ JACK_TEST=1 bundle exec rspec spec/integration/
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/ydah/jack.
+
+## Environment Variables
+
+- `JACK_LIB_PATH`: override the `libjack` path loaded by FFI
 
 ## License
 
