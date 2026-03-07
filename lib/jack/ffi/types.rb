@@ -14,6 +14,9 @@ module Jack
       typedef :uchar, :jack_midi_data_t
       typedef :float, :jack_default_audio_sample_t
 
+      JACK_UUID_SIZE = 36
+      JACK_UUID_STRING_SIZE = JACK_UUID_SIZE + 1
+
       # jack_options_t (bit flags)
       JackNullOption    = 0x00
       JackNoStartServer = 0x01
@@ -102,6 +105,7 @@ module Jack
       callback :JackTimebaseCallback, [:jack_transport_state_t, :jack_nframes_t, :pointer, :int, :pointer], :void
       callback :JackSessionCallback, [:pointer, :pointer], :void
       callback :JackPropertyChangeCallback, [:jack_uuid_t, :string, :int, :pointer], :void
+      callback :JackMessageCallback, [:string], :void
     end
   end
 end

@@ -150,6 +150,15 @@ RSpec.describe Jack::Client do
     end
   end
 
+  describe "#max_cpu_load" do
+    it "returns the peak CPU load" do
+      allow(Jack::FFI::LibJack).to receive(:jack_max_cpu_load).and_return(40.25)
+      client = described_class.new("test")
+      expect(client.max_cpu_load).to eq(40.25)
+      client.close
+    end
+  end
+
   describe "#thread_id" do
     it "returns JACK client thread id" do
       allow(Jack::FFI::LibJack).to receive(:jack_client_thread_id).and_return(12_345)

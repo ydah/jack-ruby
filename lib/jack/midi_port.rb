@@ -38,6 +38,13 @@ module Jack
       FFI::LibJack.jack_midi_clear_buffer(buf)
     end
 
+    def reset_buffer(nframes)
+      buf = FFI::LibJack.jack_port_get_buffer(@handle, nframes)
+      FFI::LibJack.jack_midi_reset_buffer(buf)
+    rescue Jack::NotImplementedError
+      FFI::LibJack.jack_midi_clear_buffer(buf)
+    end
+
     def reserve_event(time, data_size, nframes)
       buf = FFI::LibJack.jack_port_get_buffer(@handle, nframes)
       FFI::LibJack.jack_midi_event_reserve(buf, time, data_size)

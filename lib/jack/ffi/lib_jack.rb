@@ -68,13 +68,18 @@ module Jack
       attach_function :jack_client_open, [:string, :int, :pointer, :varargs], :jack_client_t
       attach_function :jack_client_close, [:jack_client_t], :int
       attach_function :jack_client_name_size, [], :int
+      attach_optional :jack_get_version, [:pointer, :pointer, :pointer, :pointer], :void
+      attach_optional :jack_get_version_string, [], :string
       attach_function :jack_get_client_name, [:jack_client_t], :string
       attach_function :jack_get_uuid_for_client_name, [:jack_client_t, :string], :string
       attach_function :jack_get_client_name_by_uuid, [:jack_client_t, :string], :string
       attach_function :jack_activate, [:jack_client_t], :int
       attach_function :jack_deactivate, [:jack_client_t], :int
+      attach_optional :jack_get_client_pid, [:string], :int
       attach_function :jack_client_thread_id, [:jack_client_t], :ulong
       attach_function :jack_is_realtime, [:jack_client_t], :int
+      attach_optional :jack_set_error_function, [:JackMessageCallback], :void
+      attach_optional :jack_set_info_function, [:JackMessageCallback], :void
 
       # === Callback registration (jack.h) ===
       attach_function :jack_set_process_callback, [:jack_client_t, :JackProcessCallback, :pointer], :int
@@ -161,6 +166,7 @@ module Jack
       attach_function :jack_midi_get_event_count, [:pointer], :uint32
       attach_function :jack_midi_event_get, [:pointer, :pointer, :uint32], :int
       attach_function :jack_midi_clear_buffer, [:pointer], :void
+      attach_optional :jack_midi_reset_buffer, [:pointer], :void
       attach_function :jack_midi_max_event_size, [:pointer], :size_t
       attach_function :jack_midi_event_reserve, [:pointer, :uint32, :size_t], :pointer
       attach_function :jack_midi_event_write, [:pointer, :uint32, :pointer, :size_t], :int
@@ -199,6 +205,7 @@ module Jack
       attach_function :jack_ringbuffer_read_space, [:pointer], :size_t
       attach_function :jack_ringbuffer_mlock, [:pointer], :int
       attach_function :jack_ringbuffer_reset, [:pointer], :void
+      attach_optional :jack_ringbuffer_reset_size, [:pointer, :size_t], :void
       attach_function :jack_ringbuffer_write, [:pointer, :pointer, :size_t], :size_t
       attach_function :jack_ringbuffer_write_advance, [:pointer, :size_t], :void
       attach_function :jack_ringbuffer_write_space, [:pointer], :size_t
@@ -218,6 +225,7 @@ module Jack
       attach_optional :jack_get_max_delayed_usecs, [:jack_client_t], :float
       attach_optional :jack_get_xrun_delayed_usecs, [:jack_client_t], :float
       attach_optional :jack_reset_max_delayed_usecs, [:jack_client_t], :void
+      attach_optional :jack_max_cpu_load, [:jack_client_t], :float
 
       # === Thread API (thread.h) ===
       attach_optional :jack_client_real_time_priority, [:jack_client_t], :int
@@ -225,6 +233,17 @@ module Jack
       attach_optional :jack_acquire_real_time_scheduling, [:ulong, :int], :int
       attach_optional :jack_drop_real_time_scheduling, [:ulong], :int
       attach_optional :jack_client_create_thread, [:jack_client_t, :pointer, :int, :int, :JackThreadCallback, :pointer], :int
+
+      # === UUID API (uuid.h) ===
+      attach_function :jack_client_uuid_generate, [], :jack_uuid_t
+      attach_function :jack_port_uuid_generate, [:uint32], :jack_uuid_t
+      attach_function :jack_uuid_to_index, [:jack_uuid_t], :uint32
+      attach_function :jack_uuid_compare, [:jack_uuid_t, :jack_uuid_t], :int
+      attach_function :jack_uuid_copy, [:pointer, :jack_uuid_t], :void
+      attach_function :jack_uuid_clear, [:pointer], :void
+      attach_function :jack_uuid_parse, [:string, :pointer], :int
+      attach_function :jack_uuid_unparse, [:jack_uuid_t, :pointer], :void
+      attach_function :jack_uuid_empty, [:jack_uuid_t], :int
 
       end # if @library_loaded
     end

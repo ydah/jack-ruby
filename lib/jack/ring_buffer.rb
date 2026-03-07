@@ -44,6 +44,12 @@ module Jack
       FFI::LibJack.jack_ringbuffer_reset(@handle)
     end
 
+    def reset_size(size)
+      FFI::LibJack.jack_ringbuffer_reset_size(@handle, size)
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Ring buffer resizing is not available on this JACK installation"
+    end
+
     def mlock
       result = FFI::LibJack.jack_ringbuffer_mlock(@handle)
       raise Error, "Failed to mlock ring buffer" unless result.zero?

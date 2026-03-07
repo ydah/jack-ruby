@@ -42,6 +42,24 @@ RSpec.describe Jack::RingBuffer do
     end
   end
 
+  describe "#reset_size" do
+    it "resizes the buffer when supported" do
+      allow(Jack::FFI::LibJack).to receive(:jack_ringbuffer_reset_size)
+      rb = described_class.new(4096)
+      rb.reset_size(2048)
+      expect(Jack::FFI::LibJack).to have_received(:jack_ringbuffer_reset_size).with(fake_handle, 2048)
+      rb.free
+    end
+
+    it "raises a clear error when resizing is unavailable" do
+      allow(Jack::FFI::LibJack).to receive(:jack_ringbuffer_reset_size).and_raise(Jack::NotImplementedError)
+      rb = described_class.new(4096)
+
+      expect { rb.reset_size(2048) }.to raise_error(Jack::NotImplementedError, /Ring buffer resizing/)
+      rb.free
+    end
+  end
+
   describe "#mlock" do
     it "locks memory" do
       allow(Jack::FFI::LibJack).to receive(:jack_ringbuffer_mlock).and_return(0)

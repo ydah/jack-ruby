@@ -237,6 +237,10 @@ module Jack
       FFI::LibJack.jack_cpu_load(@handle)
     end
 
+    def max_cpu_load
+      FFI::LibJack.jack_max_cpu_load(@handle)
+    end
+
     def thread_id
       FFI::LibJack.jack_client_thread_id(@handle)
     end
