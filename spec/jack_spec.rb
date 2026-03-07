@@ -1,6 +1,25 @@
 # frozen_string_literal: true
 
 RSpec.describe Jack do
+  describe Jack::FFI::LibJack do
+    describe ".ensure_loaded!" do
+      around do |example|
+        original_loaded = described_class.instance_variable_get(:@library_loaded)
+        original_error = described_class.instance_variable_get(:@load_error)
+        described_class.instance_variable_set(:@library_loaded, false)
+        described_class.instance_variable_set(:@load_error, Jack::Error.new("libjack not found"))
+        example.run
+      ensure
+        described_class.instance_variable_set(:@library_loaded, original_loaded)
+        described_class.instance_variable_set(:@load_error, original_error)
+      end
+
+      it "raises the stored load error" do
+        expect { described_class.ensure_loaded! }.to raise_error(Jack::Error, /libjack not found/)
+      end
+    end
+  end
+
   it "has a version number" do
     expect(Jack::VERSION).not_to be_nil
   end

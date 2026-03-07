@@ -12,8 +12,12 @@ module Jack
                         ["libjack.so.0", "libjack.so"]
                       when /darwin/
                         ["libjack.0.dylib", "libjack.dylib",
+                         "/usr/local/opt/jack/lib/libjack.0.dylib",
                          "/usr/local/lib/libjack.dylib",
-                         "/opt/homebrew/lib/libjack.dylib"]
+                         "/usr/local/opt/jack/lib/libjack.dylib",
+                         "/opt/homebrew/opt/jack/lib/libjack.0.dylib",
+                         "/opt/homebrew/lib/libjack.dylib",
+                         "/opt/homebrew/opt/jack/lib/libjack.dylib"]
                       when /mswin|mingw/
                         ["libjack64.dll", "libjack.dll"]
                       else
@@ -55,12 +59,32 @@ module Jack
       begin
         load_library
         @library_loaded = true
-      rescue Jack::Error
+        @load_error = nil
+      rescue Jack::Error => e
         @library_loaded = false
+        @load_error = e
       end
 
       def self.library_loaded?
         @library_loaded
+      end
+
+      def self.ensure_loaded!
+        return if @library_loaded
+
+        raise(@load_error || Jack::Error.new("libjack not found. Please install JACK or set JACK_LIB_PATH"))
+      end
+
+      def self.method_missing(name, *args, &block)
+        if name.to_s.start_with?("jack_") && !@library_loaded
+          ensure_loaded!
+        else
+          super
+        end
+      end
+
+      def self.respond_to_missing?(name, include_private = false)
+        (name.to_s.start_with?("jack_") && !@library_loaded) || super
       end
 
       if @library_loaded # rubocop:disable Style/IfUnlessModifier
