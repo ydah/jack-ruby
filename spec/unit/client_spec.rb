@@ -235,6 +235,22 @@ RSpec.describe Jack::Client do
       expect { client.drop_real_time_scheduling(thread_id: 7) }.to raise_error(Jack::Error)
       client.close
     end
+
+    it "stops a JACK-created client thread" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_stop_thread).and_return(0)
+      client = described_class.new("test")
+      expect { client.stop_thread(42) }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_client_stop_thread).with(fake_handle, 42)
+      client.close
+    end
+
+    it "kills a JACK-created client thread" do
+      allow(Jack::FFI::LibJack).to receive(:jack_client_kill_thread).and_return(0)
+      client = described_class.new("test")
+      expect { client.kill_thread(42) }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_client_kill_thread).with(fake_handle, 42)
+      client.close
+    end
   end
 
   describe "#on_process" do

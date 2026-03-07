@@ -275,6 +275,16 @@ module Jack
       raise Error, "Failed to drop real-time scheduling (code: #{result})" unless result.zero?
     end
 
+    def stop_thread(thread_id)
+      result = FFI::LibJack.jack_client_stop_thread(@handle, thread_id)
+      raise Error, "Failed to stop client thread (code: #{result})" unless result.zero?
+    end
+
+    def kill_thread(thread_id)
+      result = FFI::LibJack.jack_client_kill_thread(@handle, thread_id)
+      raise Error, "Failed to kill client thread (code: #{result})" unless result.zero?
+    end
+
     def freewheel=(enabled)
       result = FFI::LibJack.jack_set_freewheel(@handle, enabled ? 1 : 0)
       raise Error, "Failed to set freewheel mode" unless result.zero?

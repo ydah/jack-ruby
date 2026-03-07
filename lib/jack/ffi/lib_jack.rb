@@ -124,6 +124,8 @@ module Jack
       attach_function :jack_port_connected_to, [:jack_port_t, :string], :int
       attach_function :jack_port_get_connections, [:jack_port_t], :pointer
       attach_function :jack_port_get_all_connections, [:jack_client_t, :jack_port_t], :pointer
+      attach_optional :jack_port_tie, [:jack_port_t, :jack_port_t], :int
+      attach_optional :jack_port_untie, [:jack_port_t], :int
       attach_optional :jack_port_rename, [:jack_client_t, :jack_port_t, :string], :int
       attach_optional :jack_port_set_name, [:jack_port_t, :string], :int
       attach_function :jack_port_set_alias, [:jack_port_t, :string], :int
@@ -141,9 +143,13 @@ module Jack
       attach_function :jack_port_type_get_buffer_size, [:jack_client_t, :string], :size_t
 
       # === Latency (jack.h) ===
+      attach_optional :jack_port_set_latency, [:jack_port_t, :uint32], :void
       attach_function :jack_port_set_latency_range, [:jack_port_t, :int, :pointer], :void
+      attach_optional :jack_port_get_latency, [:jack_port_t], :uint32
       attach_function :jack_port_get_latency_range, [:jack_port_t, :int, :pointer], :void
+      attach_optional :jack_port_get_total_latency, [:jack_client_t, :jack_port_t], :uint32
       attach_function :jack_recompute_total_latencies, [:jack_client_t], :int
+      attach_optional :jack_recompute_total_latency, [:jack_client_t, :jack_port_t], :int
 
       # === Port searching (jack.h) ===
       attach_function :jack_get_ports, [:jack_client_t, :string, :string, :ulong], :pointer
@@ -233,6 +239,9 @@ module Jack
       attach_optional :jack_acquire_real_time_scheduling, [:ulong, :int], :int
       attach_optional :jack_drop_real_time_scheduling, [:ulong], :int
       attach_optional :jack_client_create_thread, [:jack_client_t, :pointer, :int, :int, :JackThreadCallback, :pointer], :int
+      attach_optional :jack_client_stop_thread, [:jack_client_t, :ulong], :int
+      attach_optional :jack_client_kill_thread, [:jack_client_t, :ulong], :int
+      attach_optional :jack_set_thread_creator, [:pointer], :void
 
       # === UUID API (uuid.h) ===
       attach_function :jack_client_uuid_generate, [], :jack_uuid_t

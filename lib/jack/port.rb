@@ -66,6 +66,20 @@ module Jack
       FFI::LibJack.jack_port_connected(@handle)
     end
 
+    def tie(other_port)
+      result = FFI::LibJack.jack_port_tie(@handle, other_port.handle)
+      raise Error, "Failed to tie port" unless result.zero?
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Port tying is not available on this JACK installation"
+    end
+
+    def untie
+      result = FFI::LibJack.jack_port_untie(@handle)
+      raise Error, "Failed to untie port" unless result.zero?
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Port untying is not available on this JACK installation"
+    end
+
     def rename(new_name)
       result = begin
         FFI::LibJack.jack_port_rename(@client.handle, @handle, new_name)
@@ -121,6 +135,31 @@ module Jack
       range[:min] = min
       range[:max] = max
       FFI::LibJack.jack_port_set_latency_range(@handle, 0, range)
+    end
+
+    def latency
+      FFI::LibJack.jack_port_get_latency(@handle)
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy port latency is not available on this JACK installation"
+    end
+
+    def latency=(nframes)
+      FFI::LibJack.jack_port_set_latency(@handle, nframes)
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy port latency is not available on this JACK installation"
+    end
+
+    def total_latency
+      FFI::LibJack.jack_port_get_total_latency(@client.handle, @handle)
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy total port latency is not available on this JACK installation"
+    end
+
+    def recompute_total_latency
+      result = FFI::LibJack.jack_recompute_total_latency(@client.handle, @handle)
+      raise Error, "Failed to recompute port latency" unless result.zero?
+    rescue Jack::NotImplementedError
+      raise Jack::NotImplementedError, "Legacy total port latency recomputation is not available on this JACK installation"
     end
 
     def set_playback_latency_range(min:, max:)

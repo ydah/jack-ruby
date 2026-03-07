@@ -83,6 +83,32 @@ RSpec.describe Jack::Port do
     end
   end
 
+  describe "#tie" do
+    let(:other_port) { described_class.new(FFI::Pointer.new(0xABCD1234), client) }
+
+    it "ties the port to another port" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_tie).and_return(0)
+
+      expect { port.tie(other_port) }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_tie).with(fake_handle, other_port.handle)
+    end
+
+    it "raises a clear error when tie support is unavailable" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_tie).and_raise(Jack::NotImplementedError)
+
+      expect { port.tie(other_port) }.to raise_error(Jack::NotImplementedError, /Port tying/)
+    end
+  end
+
+  describe "#untie" do
+    it "unties the port" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_untie).and_return(0)
+
+      expect { port.untie }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_untie).with(fake_handle)
+    end
+  end
+
   describe "#rename" do
     it "renames port via jack_port_rename when available" do
       allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_return(0)
@@ -109,6 +135,33 @@ RSpec.describe Jack::Port do
     it "raises when rename fails" do
       allow(Jack::FFI::LibJack).to receive(:jack_port_rename).and_return(-1)
       expect { port.rename("renamed") }.to raise_error(Jack::Error)
+    end
+  end
+
+  describe "legacy latency helpers" do
+    it "reads and writes the legacy latency value" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_get_latency).and_return(64)
+      allow(Jack::FFI::LibJack).to receive(:jack_port_set_latency)
+
+      expect(port.latency).to eq(64)
+
+      port.latency = 96
+
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_set_latency).with(fake_handle, 96)
+    end
+
+    it "returns the total latency" do
+      allow(Jack::FFI::LibJack).to receive(:jack_port_get_total_latency).and_return(192)
+
+      expect(port.total_latency).to eq(192)
+      expect(Jack::FFI::LibJack).to have_received(:jack_port_get_total_latency).with(fake_client_handle, fake_handle)
+    end
+
+    it "recomputes the total latency" do
+      allow(Jack::FFI::LibJack).to receive(:jack_recompute_total_latency).and_return(0)
+
+      expect { port.recompute_total_latency }.not_to raise_error
+      expect(Jack::FFI::LibJack).to have_received(:jack_recompute_total_latency).with(fake_client_handle, fake_handle)
     end
   end
 
