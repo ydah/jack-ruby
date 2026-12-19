@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect Ruby to JACK | jack-ruby</title>
+  <meta name="description" content="Ruby FFI bindings for the core JACK Audio Connection Kit client APIs.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">jack-ruby</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/jack-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Connect Ruby to JACK</h1>
+    <p>Ruby FFI bindings for the core JACK Audio Connection Kit client APIs.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.1.0.</p>
+      <pre><code>gem install jack-ruby</code></pre>
+      <a href="https://github.com/ydah/jack-ruby#installation">Installation on GitHub</a>
+      <a href="https://rubygems.org/gems/jack-ruby">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>require "jack"
+
+puts "JACK #{Jack.version_string}"
+
+Jack::Client.open("simple") do |client|
+  puts "Client name: #{client.name}"
+  puts "Sample rate: #{client.sample_rate}"
+  puts "Buffer size: #{client.buffer_size}"
+  puts "Realtime: #{client.realtime?}"
+
+  client.activate
+
+  client.get_ports.each do |port_name|
+    puts port_name
+  end
+end</code></pre>
+      <a href="https://github.com/ydah/jack-ruby#quick-start">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/jack-ruby">RubyGems</a>
+  <a href="https://github.com/ydah/jack-ruby#readme">README</a>
+  <a href="https://github.com/ydah/jack-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>

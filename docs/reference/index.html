@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | jack-ruby</title>
+  <meta name="description" content="Ruby FFI bindings for the core JACK Audio Connection Kit client APIs.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">jack-ruby</a>
+    <a href="https://github.com/ydah/jack-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick Start</a>
+<a href="#examples">Examples</a>
+<a href="#api-overview">API Overview</a>
+<a href="#optional-apis-and-compatibility">Optional APIs and Compatibility</a>
+<a href="#top-level-helpers">Top-Level Helpers</a>
+<a href="#environment-variables">Environment Variables</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/jack-ruby#readme">jack-ruby README on main</a>. Check the <a href="https://rubygems.org/gems/jack-ruby">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick Start</h2>
+<pre><code class="language-ruby">require &quot;jack&quot;
+
+puts &quot;JACK #{Jack.version_string}&quot;
+
+Jack::Client.open(&quot;simple&quot;) do |client|
+  puts &quot;Client name: #{client.name}&quot;
+  puts &quot;Sample rate: #{client.sample_rate}&quot;
+  puts &quot;Buffer size: #{client.buffer_size}&quot;
+  puts &quot;Realtime: #{client.realtime?}&quot;
+
+  client.activate
+
+  client.get_ports.each do |port_name|
+    puts port_name
+  end
+end
+</code></pre>
+<h2 id="examples">Examples</h2>
+<h3>Audio Passthrough</h3>
+<pre><code class="language-ruby">require &quot;jack&quot;
+
+Jack::Client.open(&quot;passthrough&quot;) do |client|
+  input = client.register_audio_input(&quot;in&quot;)
+  output = client.register_audio_output(&quot;out&quot;)
+
+  client.on_process do |nframes|
+    in_buf = input.buffer_pointer(nframes)
+    out_buf = output.buffer_pointer(nframes)
+    out_buf.write_bytes(in_buf.read_bytes(nframes * 4))
+    0
+  end
+
+  client.activate
+
+  capture = client.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsOutput).first
+  playback = client.get_ports(flags: Jack::JackPortIsPhysical | Jack::JackPortIsInput).first
+  client.connect(capture, &quot;passthrough:in&quot;) if capture
+  client.connect(&quot;passthrough:out&quot;, playback) if playback
+
+  sleep
+end
+</code></pre>
+<h3>MIDI Monitor</h3>
+<pre><code class="language-ruby">require &quot;jack&quot;
+
+Jack::Client.open(&quot;midi_monitor&quot;) do |client|
+  midi_in = client.register_midi_input(&quot;in&quot;)
+
+  client.on_process do |nframes|
+    midi_in.read_all_events(nframes).each do |event|
+      puts &quot;Note ON #{event.note}&quot; if event.note_on?
+      puts &quot;Note OFF #{event.note}&quot; if event.note_off?
+    end
+    0
+  end
+
+  client.activate
+  sleep
+end
+</code></pre>
+<h3>Transport Control</h3>
+<pre><code class="language-ruby">require &quot;jack&quot;
+
+Jack::Client.open(&quot;transport_ctl&quot;) do |client|
+  transport = client.transport
+
+  client.activate
+  transport.locate(0)
+  transport.start
+
+  sleep 2
+
+  position = transport.query
+  puts &quot;State: #{transport.state}&quot;
+  puts &quot;Frame: #{position[:frame]}&quot;
+
+  transport.stop
+end
+</code></pre>
+<p>More runnable examples live in <code>examples/</code>:</p>
+<ul>
+<li><code>audio_passthrough.rb</code></li>
+<li><code>meter.rb</code></li>
+<li><code>midi_generator.rb</code></li>
+<li><code>midi_monitor.rb</code></li>
+<li><code>port_connector.rb</code></li>
+<li><code>ringbuffer_recorder.rb</code></li>
+<li><code>simple_client.rb</code></li>
+<li><code>sine_generator.rb</code></li>
+<li><code>transport_control.rb</code></li>
+</ul>
+<h2 id="api-overview">API Overview</h2>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Jack</code></td>
+<td>Library-wide helpers like <code>version</code>, <code>version_string</code>, <code>client_pid</code>, <code>on_error</code>, <code>on_info</code></td>
+</tr>
+<tr>
+<td><code>Jack::Client</code></td>
+<td>Client open/close, activation, port registration, connection management, callbacks, stats, RT scheduling, internal clients</td>
+</tr>
+<tr>
+<td><code>Jack::Port</code></td>
+<td>Common port metadata, aliases, monitor control, latency helpers, legacy tie/untie support</td>
+</tr>
+<tr>
+<td><code>Jack::AudioPort</code></td>
+<td>Raw audio buffer access</td>
+</tr>
+<tr>
+<td><code>Jack::MidiPort</code></td>
+<td>MIDI event read/write, buffer reset/clear helpers</td>
+</tr>
+<tr>
+<td><code>Jack::Midi::Event</code></td>
+<td>MIDI message inspection helpers</td>
+</tr>
+<tr>
+<td><code>Jack::Transport</code></td>
+<td>Transport query/control, sync callback, timebase callback, legacy transport info helpers</td>
+</tr>
+<tr>
+<td><code>Jack::Session</code></td>
+<td>Session callback, notify/reply, UUID and reservation helpers</td>
+</tr>
+<tr>
+<td><code>Jack::Metadata</code></td>
+<td>Property set/get/remove and property change callback</td>
+</tr>
+<tr>
+<td><code>Jack::RingBuffer</code></td>
+<td>Lock-free ring buffer, vectors, mlock, reset/reset_size</td>
+</tr>
+<tr>
+<td><code>Jack::UUID</code></td>
+<td>UUID generation, parse/unparse, compare/copy/clear helpers</td>
+</tr>
+</tbody>
+</table>
+<h2 id="optional-apis-and-compatibility">Optional APIs and Compatibility</h2>
+<p>JACK exports some symbols conditionally depending on the server and library version. When a method relies on an optional symbol and that symbol is not present, this gem raises <code>Jack::NotImplementedError</code>.</p>
+<p>Common examples:</p>
+<ul>
+<li><code>Jack::Metadata</code> methods on JACK installations without metadata support</li>
+<li><code>Jack::Port#rename</code> on older JACK versions</li>
+<li><code>Jack::RingBuffer#reset_size</code></li>
+<li>Legacy compatibility helpers such as <code>Jack::Port#latency</code>, <code>Jack::Port#total_latency</code>, and <code>Jack::Transport#legacy_info</code></li>
+</ul>
+<p>The gem supports both JACK1 and JACK2 <code>libjack</code>, but some helpers are only available on JACK2 or newer JACK releases.</p>
+<h2 id="top-level-helpers">Top-Level Helpers</h2>
+<pre><code class="language-ruby">require &quot;jack&quot;
+
+Jack.on_error { |message| warn &quot;JACK error: #{message}&quot; }
+Jack.on_info { |message| puts &quot;JACK info: #{message}&quot; }
+
+p Jack.version
+puts Jack.version_string
+puts Jack.client_pid(&quot;system&quot;)
+
+uuid = Jack::UUID.generate_client
+puts Jack::UUID.unparse(uuid)
+</code></pre>
+<h2 id="environment-variables">Environment Variables</h2>
+<ul>
+<li><code>JACK_LIB_PATH</code>: override the <code>libjack</code> path loaded by FFI</li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/jack-ruby">RubyGems</a>
+  <a href="https://github.com/ydah/jack-ruby#readme">README</a>
+  <a href="https://github.com/ydah/jack-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>
